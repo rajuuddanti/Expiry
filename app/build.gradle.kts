@@ -28,7 +28,7 @@ val supabaseUrl = requiredLocalProperty("SUPABASE_URL")
 val supabasePublishableKey = requiredLocalProperty("SUPABASE_PUBLISHABLE_KEY")
 
 fun String.asBuildConfigString(): String =
-    "\"" + replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+    "\"" + replace("\\\\", "\\\\\\\\").replace("\"", "\\\\\"") + "\""
 
 android {
     namespace = "com.mahalaxmi.expiry"
@@ -37,8 +37,8 @@ android {
         applicationId = "com.mahalaxmi.expiry"
         minSdk = 23
         targetSdk = 35
-        versionCode = 8
-        versionName = "2.5.2"
+        versionCode = 9
+        versionName = "2.5.3"
         buildConfigField("String", "SUPABASE_URL", supabaseUrl.asBuildConfigString())
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", supabasePublishableKey.asBuildConfigString())
     }
