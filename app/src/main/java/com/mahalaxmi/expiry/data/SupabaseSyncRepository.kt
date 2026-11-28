@@ -27,53 +27,57 @@ class SupabaseSyncRepository(context: Context, private val dao: ExpiryDao) {
     suspend fun uploadPendingEntries(): UploadResult = withContext(Dispatchers.IO) {
         check(baseUrl.startsWith("https://")) { "Supabase URL is not configured." }
         check(apiKey.isNotBlank()) { "Supabase publishable key is not configured." }
-        val pending = dao.getPendingEntries()
-        if (pending.isEmpty()) return@withContext UploadResult(0, "No pending expiry entries to upload.")
 
         var uploaded = 0
-        for (batch in pending.chunked(100)) {
+        while (true) {
             val attemptedAt = java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).toString()
-            val batchIds = batch.map { it.id }
-            dao.markSyncAttempt(batchIds, attemptedAt)
+            val staleBefore = java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC)
+                .minusMinutes(10).toString()
+            val claimId = java.util.UUID.randomUUID().toString()
+            val batch = dao.claimNextUploadBatch(claimId, attemptedAt, staleBefore)
+            if (batch.isEmpty()) break
+
             try {
-            val payload = JSONArray()
-            batch.forEach { entry ->
-                payload.put(JSONObject().apply {
-                    put("id", entry.id)
-                    put("location", entry.store)
-                    put("skucode", entry.skuCode)
-                    put("skuname", entry.productName)
-                    put("ean_sku_scanned", entry.scannedCode)
-                    put("qty", entry.quantity)
-                    put("expiry_date", if (entry.expiry == "NO EXPIRY") JSONObject.NULL else entry.expiryDate)
-                    put("is_deleted", entry.deletedAt != null)
-                    put("expiry", entry.expiry)
-                    put("no_expiry_category", entry.noExpiryCategory)
-                    put("category", entry.category)
-                    put("date", runCatching { java.time.OffsetDateTime.parse(entry.createdAt).toLocalDate().toString() }.getOrDefault(entry.createdAt.take(10)))
-                    put("time", runCatching { java.time.OffsetDateTime.parse(entry.createdAt).toLocalTime().withNano(0).toString() }.getOrDefault(""))
-                    put("created_at", entry.createdAt)
-                    put("deleted_at", entry.deletedAt ?: JSONObject.NULL)
-                    put("session_start", entry.sessionStart)
-                })
-            }
-            execute(
-                "POST",
-                "/rest/v1/expiry_entry_uploads?on_conflict=id",
-                payload.toString(),
-                apiKey,
-                "resolution=merge-duplicates,return=minimal",
-                null
-            )
-            dao.markEntriesSynced(batchIds)
-            uploaded += batch.size
+                val payload = JSONArray()
+                batch.forEach { entry ->
+                    payload.put(JSONObject().apply {
+                        put("id", entry.id)
+                        put("location", entry.store)
+                        put("skucode", entry.skuCode)
+                        put("skuname", entry.productName)
+                        put("ean_sku_scanned", entry.scannedCode)
+                        put("qty", entry.quantity)
+                        put("expiry_date", if (entry.expiry == "NO EXPIRY") JSONObject.NULL else entry.expiryDate)
+                        put("is_deleted", entry.deletedAt != null)
+                        put("expiry", entry.expiry)
+                        put("no_expiry_category", entry.noExpiryCategory)
+                        put("category", entry.category)
+                        put("date", runCatching { java.time.OffsetDateTime.parse(entry.createdAt).toLocalDate().toString() }.getOrDefault(entry.createdAt.take(10)))
+                        put("time", runCatching { java.time.OffsetDateTime.parse(entry.createdAt).toLocalTime().withNano(0).toString() }.getOrDefault(""))
+                        put("created_at", entry.createdAt)
+                        put("deleted_at", entry.deletedAt ?: JSONObject.NULL)
+                        put("session_start", entry.sessionStart)
+                    })
+                }
+                execute(
+                    "POST",
+                    "/rest/v1/expiry_entry_uploads?on_conflict=id",
+                    payload.toString(),
+                    apiKey,
+                    "resolution=merge-duplicates,return=minimal",
+                    null
+                )
+                dao.markUploadClaimSynced(claimId)
+                uploaded += batch.size
             } catch (error: Exception) {
                 val reason = (error.message ?: error.javaClass.simpleName).take(1000)
-                dao.markSyncFailed(batchIds, reason, attemptedAt)
+                dao.releaseUploadClaimAfterFailure(claimId, reason, attemptedAt)
                 throw error
             }
         }
-        UploadResult(uploaded, "Uploaded $uploaded expiry record(s) to Supabase.")
+
+        if (uploaded == 0) UploadResult(0, "No pending expiry entries to upload.")
+        else UploadResult(uploaded, "Uploaded $uploaded expiry record(s) to Supabase.")
     }
 
     data class ReturnRule(
