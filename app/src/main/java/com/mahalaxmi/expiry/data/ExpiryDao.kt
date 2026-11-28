@@ -15,8 +15,36 @@ interface ExpiryDao {
     suspend fun insertEntry(entry: ExpiryEntryEntity)
     @Query("UPDATE expiry_entries SET deletedAt = :deletedAt, syncStatus = 'PENDING' WHERE id = :id AND deletedAt IS NULL")
     suspend fun softDeleteEntry(id: String, deletedAt: String)
-    @Query("SELECT * FROM expiry_entries WHERE syncStatus = 'PENDING' ORDER BY createdAt ASC")
-    suspend fun getPendingEntries(): List<ExpiryEntryEntity>
+    @Query("SELECT id FROM expiry_entries WHERE syncStatus = 'PENDING' ORDER BY createdAt ASC LIMIT 100")
+    suspend fun getPendingEntryIds(): List<String>
+
+    @Query("SELECT COUNT(*) FROM expiry_entries WHERE syncStatus = 'UPLOADING'")
+    suspend fun activeUploadClaimCount(): Int
+
+    @Query("UPDATE expiry_entries SET syncStatus = 'PENDING', uploadClaimId = NULL WHERE syncStatus = 'UPLOADING' AND lastSyncAttemptAt < :staleBefore")
+    suspend fun releaseStaleUploadClaims(staleBefore: String)
+
+    @Query("UPDATE expiry_entries SET syncStatus = 'UPLOADING', uploadClaimId = :claimId, lastSyncAttemptAt = :attemptedAt, lastSyncError = NULL WHERE id IN (:ids) AND syncStatus = 'PENDING'")
+    suspend fun assignUploadClaim(ids: List<String>, claimId: String, attemptedAt: String)
+
+    @Query("SELECT * FROM expiry_entries WHERE uploadClaimId = :claimId ORDER BY createdAt ASC")
+    suspend fun getEntriesForUploadClaim(claimId: String): List<ExpiryEntryEntity>
+
+    @Transaction
+    suspend fun claimNextUploadBatch(claimId: String, attemptedAt: String, staleBefore: String): List<ExpiryEntryEntity> {
+        releaseStaleUploadClaims(staleBefore)
+        if (activeUploadClaimCount() > 0) return emptyList()
+        val ids = getPendingEntryIds()
+        if (ids.isEmpty()) return emptyList()
+        assignUploadClaim(ids, claimId, attemptedAt)
+        return getEntriesForUploadClaim(claimId)
+    }
+
+    @Query("UPDATE expiry_entries SET syncStatus = 'SYNCED', uploadClaimId = NULL, lastSyncError = NULL WHERE uploadClaimId = :claimId")
+    suspend fun markUploadClaimSynced(claimId: String)
+
+    @Query("UPDATE expiry_entries SET syncStatus = 'PENDING', uploadClaimId = NULL, lastSyncError = :error, lastSyncAttemptAt = :attemptedAt WHERE uploadClaimId = :claimId")
+    suspend fun releaseUploadClaimAfterFailure(claimId: String, error: String, attemptedAt: String)
     @Query("""
         SELECT COUNT(*) FROM expiry_entries
         WHERE store = :store AND sessionStart = :sessionStart
