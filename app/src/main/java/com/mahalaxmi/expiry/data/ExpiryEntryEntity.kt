@@ -33,5 +33,6 @@ data class ExpiryEntryEntity(
     val expiry: String = "YES",
     val noExpiryCategory: String = "",
     val lastSyncAttemptAt: String? = null,
-    val lastSyncError: String? = null
+    val lastSyncError: String? = null,
+    val uploadClaimId: String? = null
 )
