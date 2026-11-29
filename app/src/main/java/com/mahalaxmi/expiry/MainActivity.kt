@@ -790,8 +790,12 @@ class MainActivity : ComponentActivity() {
                             .atZoneSameInstant(IndiaZone)
                             .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
                     }.getOrDefault(item.createdAt)
+                    val historyDetailSheetState = rememberModalBottomSheetState(
+                        skipPartiallyExpanded = true
+                    )
                     ModalBottomSheet(
                         onDismissRequest = { selectedHistoryEntry = null },
+                        sheetState = historyDetailSheetState,
                         containerColor = Color.White,
                         shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
                         dragHandle = null
