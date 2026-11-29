@@ -12,6 +12,7 @@ import androidx.core.content.FileProvider
 import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -354,6 +355,7 @@ class MainActivity : ComponentActivity() {
             var pendingNoExpiryCategory by remember { mutableStateOf("") }
             var categoryMismatchPending by remember { mutableStateOf(false) }
             var screen by remember { mutableStateOf(AppScreen.Scan) }
+            var showExitDialog by remember { mutableStateOf(false) }
             var code by remember { mutableStateOf("") }
             var name by remember { mutableStateOf("") }
             var ean by remember { mutableStateOf("") }
@@ -886,6 +888,33 @@ class MainActivity : ComponentActivity() {
                         dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("CANCEL") } }
                     )
                 }
+                BackHandler(enabled = true) {
+                    showExitDialog = true
+                }
+
+                if (showExitDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showExitDialog = false },
+                        title = { Text("Exit MahaMart Expiry Manager", fontWeight = FontWeight.Bold) },
+                        text = { Text("Are you sure you want to exit the app? Any saved local entries will remain safe.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showExitDialog = false
+                                this@MainActivity.finish()
+                            }) {
+                                Text("EXIT", color = MahalaxmiRed, fontWeight = FontWeight.Bold)
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showExitDialog = false }) {
+                                Text("CANCEL")
+                            }
+                        },
+                        containerColor = Color.White,
+                        shape = RoundedCornerShape(20.dp)
+                    )
+                }
+
                 Scaffold(
                     bottomBar = {
                         NavigationBar(containerColor = Color.White) {
