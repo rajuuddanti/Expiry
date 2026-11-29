@@ -1476,7 +1476,18 @@ class MainActivity : ComponentActivity() {
                                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
                                     Text("Settings", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                                     Text("Product master import and local data", color = Color.Gray, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-                                    Text("SIGNED IN STORE: $store", fontSize = 13.sp, color = Color.Gray, modifier = Modifier.padding(bottom = 8.dp))
+                                    val signedInDeviceId = prefs.getString("store_device_id", "").orEmpty()
+                                    Text(
+                                        "SIGNED IN STORE: $store ($signedInDeviceId)",
+                                        fontSize = 13.sp,
+                                        color = Color.Gray,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState())
+                                            .padding(bottom = 8.dp)
+                                    )
                                     Button(onClick = {
                                         if (store.isBlank()) {
                                             message = "Please select your store first."
