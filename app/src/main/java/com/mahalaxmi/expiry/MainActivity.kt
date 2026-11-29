@@ -802,7 +802,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                        Text(item.category.ifBlank { "LOOSE ITEMS" }.uppercase(), color = MahalaxmiRed, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(item.category.ifBlank { item.noExpiryCategory.ifBlank { "LOOSE ITEMS" } }.uppercase(), color = MahalaxmiRed, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                         Text("  ·  ", color = Color.Gray)
                                         Text(if (item.syncStatus == "SYNCED") "Synced" else "Pending Sync", color = if (item.syncStatus == "SYNCED") Color(0xFF2E7D32) else Color(0xFF9A5B00), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                     }
@@ -1358,7 +1358,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     if (archiveDate.isNotBlank() || archiveCategorySelection.isNotEmpty() || archiveSearch.isNotBlank()) TextButton(onClick = { archiveDate = ""; archiveCategorySelection = emptySet(); archiveSearch = "" }) { Text("CLEAR FILTERS") }
                                     if (filteredArchive.isEmpty()) {
-                                        Text("No matching archived records. Tap SYNC ARCHIVE to recover server records.", color = Color.Gray, fontSize = 13.sp)
+                                        Text("No matching archived records. Tap DOWNLOAD / REFRESH ARCHIVE to load the latest Supabase records.", color = Color.Gray, fontSize = 13.sp)
                                     } else {
                                         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                             items(filteredArchive, key = { it.id }) { item ->
