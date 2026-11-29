@@ -111,14 +111,16 @@ class StoreAccessClient(context: Context) {
         val parsed = buildList {
             for (i in 0 until array.length()) {
                 val row = array.getJSONObject(i)
+                val createdAt = row.optString("created_at")
+                val sessionStart = row.optString("session_start")
                 add(ArchiveEntryEntity(
                     id = row.optString("id"), location = row.optString("location"),
                     skuCode = row.optString("skucode"), skuName = row.optString("skuname"),
                     scannedCode = row.optString("ean_sku_scanned"), quantity = row.optInt("qty"),
                     expiryDate = row.optString("expiry_date"), category = row.optString("category"),
-                    date = row.optString("date"), time = row.optString("time"),
-                    createdAt = row.optString("created_at"), expiry = row.optString("expiry"),
-                    noExpiryCategory = row.optString("no_expiry_category"), sessionStart = row.optString("session_start")
+                    date = archiveBusinessDate(sessionStart, createdAt), time = row.optString("time"),
+                    createdAt = createdAt, expiry = row.optString("expiry"),
+                    noExpiryCategory = row.optString("no_expiry_category"), sessionStart = sessionStart
                 ))
             }
         }
