@@ -1233,12 +1233,10 @@ class MainActivity : ComponentActivity() {
                             }
 
                             AppScreen.History -> {
-                                val syncedHistoryEntries = currentSessionEntries.filter {
-                                    it.store.equals(store, ignoreCase = true) && it.syncStatus == "SYNCED"
-                                }
-                                val pendingLocalCount = currentSessionEntries.count {
-                                    it.store.equals(store, ignoreCase = true) && it.syncStatus != "SYNCED"
-                                }
+                                val historyEntries = currentSessionEntries.filter {
+                                    it.store.equals(store, ignoreCase = true)
+                                }.sortedByDescending { it.createdAt }
+                                val pendingLocalCount = historyEntries.count { it.syncStatus != "SYNCED" }
                                 Column(Modifier.fillMaxSize().padding(16.dp)) {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                         Text("Entry History", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -1246,13 +1244,13 @@ class MainActivity : ComponentActivity() {
                                             Text("▤", fontSize = 27.sp, color = MahalaxmiRed)
                                         }
                                     }
-                                    Text("Synced entries: ${syncedHistoryEntries.size}", color = Color.Gray, modifier = Modifier.padding(top = 4.dp))
+                                    Text("${historyEntries.size} entries saved locally • ${historyEntries.size - pendingLocalCount} synced", color = Color.Gray, modifier = Modifier.padding(top = 4.dp))
                                     if (pendingLocalCount > 0) {
                                         Text("$pendingLocalCount local record(s) waiting for Supabase upload", color = Color(0xFFEF6C00), fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp, bottom = 6.dp))
                                     } else {
                                         Spacer(Modifier.height(6.dp))
                                     }
-                                    Button(onClick = { shareCsv(syncedHistoryEntries) }, enabled = syncedHistoryEntries.isNotEmpty(), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MahalaxmiRed)) { Text("EXPORT CSV / SHARE") }
+                                    Button(onClick = { shareCsv(historyEntries) }, enabled = historyEntries.isNotEmpty(), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MahalaxmiRed)) { Text("EXPORT CSV / SHARE") }
                                     Button(
                                         onClick = {
                                             if (!isUploading) {
@@ -1273,31 +1271,32 @@ class MainActivity : ComponentActivity() {
                                         enabled = !isUploading && pendingLocalCount > 0,
                                         modifier = Modifier.fillMaxWidth(),
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF455A64))
-                                    ) { Text(if (isUploading) "UPLOADING…" else "RECOVER MISSED DATA") }
+                                    ) { Text(if (isUploading) "UPLOADING…" else "UPLOAD TO SUPABASE") }
                                     Text(uploadMessage, color = if (uploadMessage.startsWith("Upload failed")) MahalaxmiRed else Color.Gray, fontSize = 12.sp)
-                                    if (syncedHistoryEntries.isEmpty()) {
-                                        Text(
-                                            if (pendingLocalCount > 0) "No Supabase-confirmed entries yet. Local records will appear here after upload succeeds."
-                                            else "No synced entries for the current day yet.",
-                                            color = Color.Gray,
-                                            modifier = Modifier.padding(top = 8.dp)
-                                        )
+                                    if (historyEntries.isEmpty()) {
+                                        Text("No entries saved for the current day yet.", color = Color.Gray, modifier = Modifier.padding(top = 8.dp))
                                     } else {
-                                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            items(syncedHistoryEntries, key = { it.id }) { item ->
+                                        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            items(historyEntries, key = { it.id }) { item ->
                                                 Card(
                                                     Modifier.fillMaxWidth().clickable { selectedHistoryEntry = item },
                                                     shape = RoundedCornerShape(12.dp)
                                                 ) {
-                                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                    Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                                            Text(item.productName, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
-                                                            Text("· ${item.skuCode} · Qty ${item.quantity}", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
+                                                            Text(item.productName, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                                                            Text("SKU ${item.skuCode}", color = Color(0xFF475569), fontSize = 12.sp, maxLines = 1)
+                                                            Spacer(Modifier.width(12.dp))
+                                                            Text("Qty ${item.quantity}", fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
                                                         }
                                                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                                            Text(item.category.ifBlank { "Uncategorised" }, color = Color.Gray, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                                                            Text("· ${if (item.expiry == "NO EXPIRY") "NO EXPIRY" else item.expiryDate} · ", color = Color(0xFF475569), fontSize = 11.sp)
-                                                            Text("SYNCED", color = Color(0xFF2E7D32), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                            Text(item.category.ifBlank { "Uncategorised" }, color = Color(0xFF64748B), fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                                                            Text(if (item.expiry == "NO EXPIRY") "NO EXPIRY" else item.expiryDate, color = Color(0xFF475569), fontSize = 12.sp)
+                                                            Spacer(Modifier.width(10.dp))
+                                                            val synced = item.syncStatus == "SYNCED"
+                                                            Surface(color = if (synced) Color(0xFFE8F5E9) else Color(0xFFFFF3CD), shape = RoundedCornerShape(20.dp)) {
+                                                                Text(if (synced) "SYNCED" else "PENDING", color = if (synced) Color(0xFF2E7D32) else Color(0xFF9A5B00), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -1323,11 +1322,11 @@ class MainActivity : ComponentActivity() {
                                         TextButton(onClick = { screen = AppScreen.History }) { Text("BACK") }
                                     }
                                     Text("${archiveEntries.size} records stored on this device • newest first", color = Color.Gray, fontSize = 12.sp)
-                                    if (!archiveDownloadCompleted && archiveEntries.none { it.location.equals(store, ignoreCase = true) }) {
-                                        Button(onClick = {
-                                            if (!storeAccessClient.hasSession()) showLoginDialog = true
-                                            else if (!archiveSyncBusy) showArchiveSyncConfirm = true
-                                        }, enabled = !archiveSyncBusy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MahalaxmiRed)) { Text(if (archiveSyncBusy) "DOWNLOADING…" else "DOWNLOAD ARCHIVE") }
+                                    Button(onClick = {
+                                        if (!storeAccessClient.hasSession()) showLoginDialog = true
+                                        else if (!archiveSyncBusy) showArchiveSyncConfirm = true
+                                    }, enabled = !archiveSyncBusy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MahalaxmiRed)) {
+                                        Text(if (archiveSyncBusy) "SYNCING ARCHIVE…" else if (archiveDownloadCompleted || archiveEntries.any { it.location.equals(store, ignoreCase = true) }) "REFRESH ARCHIVE" else "DOWNLOAD ARCHIVE")
                                     }
                                     if (archiveSyncBusy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = MahalaxmiRed)
                                     Text(if (archiveSyncBusy) archiveSyncProgress else archiveSyncMessage, fontSize = 12.sp, color = Color.Gray)
