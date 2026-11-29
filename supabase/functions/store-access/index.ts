@@ -20,13 +20,14 @@ if(action==="login"){
  return json({status:"complete",token:bearer,expires_at:expires,store_name:account.store_name,mobile_number:mobile,device_id:registration.device_id});
 }
 if(action==="confirm-store-switch"){
- const pin=String(b.pin||"");const challenge=String(b.challenge_token||"");const deviceHash=String(b.device_hash||"");const installId=String(b.installation_id||"");const mobile=String(b.mobile_number||"").replace(/\D/g,"");const storeName=String(b.store_name||"");const expectedPin=Deno.env.get("STORE_CHANGE_AUTH_PIN")||"";
+ const pin=String(b.pin||"");const oldSessionToken=String(b.old_session_token||"");const challenge=String(b.challenge_token||"");const deviceHash=String(b.device_hash||"");const installId=String(b.installation_id||"");const mobile=String(b.mobile_number||"").replace(/\D/g,"");const storeName=String(b.store_name||"");const expectedPin=Deno.env.get("STORE_CHANGE_AUTH_PIN")||"";
  if(!expectedPin)return json({error:"Store switch authorization is not configured."},503);if(!pin||pin.length>32||pin!==expectedPin)return json({error:"Incorrect authorization PIN."},403);
  if(!challenge||!/^[a-f0-9]{64}$/i.test(deviceHash)||!/^[0-9a-f-]{36}$/i.test(installId)||!/^\d{10}$/.test(mobile)||!storeName)return json({error:"Switch confirmation details are invalid."},400);
  const {data:account,error:accountError}=await admin.from("store_accounts").select("store_name,is_active").eq("mobile_number",mobile).eq("store_name",storeName).eq("is_active",true).maybeSingle();if(accountError)throw accountError;if(!account)return json({error:"Store account is no longer active. Please sign in again."},401);
  const bearer=token();const expires=new Date(Date.now()+30*86400000).toISOString();
  const {data:result,error}=await admin.rpc("store_device_access",{p_action:"confirm",p_device_hash:deviceHash,p_mobile_number:mobile,p_store_name:storeName,p_installation_id:installId,p_token_hash:await hash(bearer),p_expires_at:expires,p_challenge_hash:await hash(challenge),p_app_version_code:Number(b.app_version_code)||null,p_app_version_name:String(b.app_version_name||"").slice(0,30)||null});
  if(error)return json({error:error.message.includes("30-second")?"Please wait for the 30-second confirmation period to finish.":"Switch confirmation expired. Please sign in again."},409);
+ if(oldSessionToken){const {error:revokeError}=await admin.rpc("store_revoke_legacy_session",{p_token_hash:await hash(oldSessionToken)});if(revokeError)throw revokeError;}
  return json({status:"complete",token:bearer,expires_at:expires,store_name:storeName,mobile_number:mobile,device_id:result?.device_id});
 }
 if(action==="cancel-store-switch"){const challenge=String(b.challenge_token||"");const deviceHash=String(b.device_hash||"");if(challenge&&/^[a-f0-9]{64}$/i.test(deviceHash)){const {error}=await admin.rpc("store_device_access",{p_action:"cancel",p_device_hash:deviceHash,p_mobile_number:"",p_store_name:"",p_installation_id:"00000000-0000-0000-0000-000000000000",p_token_hash:"",p_expires_at:null,p_challenge_hash:await hash(challenge)});if(error)throw error;}return json({success:true});}

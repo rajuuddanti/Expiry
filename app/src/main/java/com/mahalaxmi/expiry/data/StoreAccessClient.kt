@@ -88,7 +88,7 @@ class StoreAccessClient(context: Context) {
         else { val session = StoreSession(result.getString("token"), result.getString("expires_at"), result.getString("store_name"), result.getString("mobile_number"), result.optString("device_id")); saveSession(session); LoginResult(session = session) }
     }
     suspend fun confirmStoreSwitch(challengeToken: String, mobile: String, storeName: String, pin: String): StoreSession = withContext(Dispatchers.IO) {
-        val body = JSONObject().put("action", "confirm-store-switch").put("challenge_token", challengeToken).put("mobile_number", mobile).put("store_name", storeName).put("pin", pin); val identity = identityPayload(); identity.keys().forEach { body.put(it, identity.get(it)) }
+        val body = JSONObject().put("action", "confirm-store-switch").put("challenge_token", challengeToken).put("mobile_number", mobile).put("store_name", storeName).put("pin", pin).put("old_session_token", sessionToken().orEmpty()); val identity = identityPayload(); identity.keys().forEach { body.put(it, identity.get(it)) }
         val result = post(body, null); StoreSession(result.getString("token"), result.getString("expires_at"), result.getString("store_name"), result.getString("mobile_number"), result.optString("device_id")).also(::saveSession)
     }
     suspend fun cancelStoreSwitch(challengeToken: String) = withContext(Dispatchers.IO) {
