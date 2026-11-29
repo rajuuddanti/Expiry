@@ -265,51 +265,6 @@ begin
         where challenge_hash = p_challenge_hash and device_hash = p_device_hash;
         return jsonb_build_object('success', true);
 
-    elsif p_action = 'report-version' then
-        -- This action is callable only by the trusted store-access Edge Function.
-        -- It updates the existing device row and never allocates or changes a device ID.
-        select device_id
-        into v_id
-        from private.expiry_device_registry
-        where device_hash = p_device_hash
-          and store_name = p_store_name
-        for update;
-
-        if not found then
-            raise exception 'Registered device/store assignment was not found.';
-        end if;
-
-        update public.app_installations
-        set installation_id = p_installation_id,
-            app_version_code = p_app_version_code,
-            app_version_name = p_app_version_name,
-            version_updated_at = case
-                when app_version_code is distinct from p_app_version_code
-                  or app_version_name is distinct from p_app_version_name
-                then now()
-                else version_updated_at
-            end,
-            last_seen_at = now(),
-            updated_at = now()
-        where device_hash = p_device_hash
-          and store_name = p_store_name;
-
-        if not found then
-            insert into public.app_installations(
-                installation_id, device_hash, store_name, device_id,
-                app_version_code, app_version_name, platform,
-                first_seen_at, last_seen_at, created_at, updated_at, version_updated_at
-            )
-            values (
-                p_installation_id, p_device_hash, p_store_name, v_id,
-                p_app_version_code, p_app_version_name, 'android',
-                now(), now(), now(), now(), now()
-            );
-        end if;
-
-        return jsonb_build_object('status', 'updated', 'device_id', v_id);
-    end if;
-
     raise exception 'Unsupported device access operation';
 end;
 $$;
