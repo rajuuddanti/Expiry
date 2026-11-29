@@ -1,6 +1,8 @@
 package com.mahalaxmi.expiry.data
 
 import android.content.Context
+import android.provider.Settings
+import java.util.UUID
 import com.mahalaxmi.expiry.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,12 +21,14 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Calls the store-access Edge Function. No password or service-role key is stored in Android. */
 class StoreAccessClient(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs = context.applicationContext.getSharedPreferences("expiry_manager", Context.MODE_PRIVATE)
     private val baseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
     private val apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim()
     private val functionUrl = "$baseUrl/functions/v1/store-access"
 
-    data class StoreSession(val token: String, val expiresAt: String, val storeName: String, val mobileNumber: String)
+    data class StoreSession(val token: String, val expiresAt: String, val storeName: String, val mobileNumber: String, val deviceId: String)
+    data class LoginResult(val session: StoreSession? = null, val challengeToken: String = "", val fromStore: String = "", val fromDeviceId: String = "", val toStore: String = "") { val requiresStoreSwitch: Boolean get() = challengeToken.isNotBlank() }
     data class ArchivePage(val rows: List<ArchiveEntryEntity>, val hasMore: Boolean, val nextOffset: Int)
 
     fun hasSession(): Boolean = !sessionToken().isNullOrBlank()
@@ -49,7 +53,8 @@ class StoreAccessClient(context: Context) {
             .remove("store_session_token")
             .putString("store_session_expires_at", session.expiresAt)
             .putString("store_session_mobile", session.mobileNumber)
-            .putString("store", session.storeName).apply()
+            .putString("store", session.storeName)
+            .putString("store_device_id", session.deviceId).apply()
     }
 
     private fun getOrCreateKey(): SecretKey {
@@ -68,10 +73,26 @@ class StoreAccessClient(context: Context) {
         return generator.generateKey()
     }
 
-    suspend fun login(mobile: String, password: String): StoreSession = withContext(Dispatchers.IO) {
-        val result = post(JSONObject().put("action", "login").put("mobile_number", mobile).put("password", password), null)
-        StoreSession(result.getString("token"), result.getString("expires_at"),
-            result.getString("store_name"), result.getString("mobile_number")).also(::saveSession)
+    private fun installationId(): String = prefs.getString("store_installation_id", null)
+        ?: UUID.randomUUID().toString().also { prefs.edit().putString("store_installation_id", it).apply() }
+    private fun identityPayload(): JSONObject {
+        val androidId = Settings.Secure.getString(appContext.contentResolver, Settings.Secure.ANDROID_ID).orEmpty()
+        require(androidId.isNotBlank()) { "This device identity is unavailable. Please restart the app." }
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(androidId.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        return JSONObject().put("device_hash", digest).put("installation_id", installationId()).put("app_version_code", BuildConfig.VERSION_CODE).put("app_version_name", BuildConfig.VERSION_NAME)
+    }
+    suspend fun authenticate(mobile: String, password: String): LoginResult = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("action", "login").put("mobile_number", mobile).put("password", password); val identity = identityPayload(); identity.keys().forEach { body.put(it, identity.get(it)) }
+        val result = post(body, null)
+        if (result.optString("status") == "switch_required") LoginResult(challengeToken = result.getString("challenge_token"), fromStore = result.optString("from_store"), fromDeviceId = result.optString("from_device_id"), toStore = result.optString("to_store"))
+        else { val session = StoreSession(result.getString("token"), result.getString("expires_at"), result.getString("store_name"), result.getString("mobile_number"), result.optString("device_id")); saveSession(session); LoginResult(session = session) }
+    }
+    suspend fun confirmStoreSwitch(challengeToken: String, mobile: String, storeName: String, pin: String): StoreSession = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("action", "confirm-store-switch").put("challenge_token", challengeToken).put("mobile_number", mobile).put("store_name", storeName).put("pin", pin); val identity = identityPayload(); identity.keys().forEach { body.put(it, identity.get(it)) }
+        val result = post(body, null); StoreSession(result.getString("token"), result.getString("expires_at"), result.getString("store_name"), result.getString("mobile_number"), result.optString("device_id")).also(::saveSession)
+    }
+    suspend fun cancelStoreSwitch(challengeToken: String) = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("action", "cancel-store-switch").put("challenge_token", challengeToken); val identity = identityPayload(); identity.keys().forEach { body.put(it, identity.get(it)) }; post(body, null)
     }
 
     suspend fun startArchiveSync(): JSONObject = withContext(Dispatchers.IO) {

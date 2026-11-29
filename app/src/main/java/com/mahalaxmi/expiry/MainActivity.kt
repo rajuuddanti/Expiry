@@ -328,6 +328,14 @@ class MainActivity : ComponentActivity() {
             var loginError by remember { mutableStateOf("") }
             var loginBusy by remember { mutableStateOf(false) }
             var showLoginDialog by remember { mutableStateOf(!storeAccessClient.hasSession()) }
+            var pendingSwitchChallenge by remember { mutableStateOf("") }
+            var pendingSwitchFromStore by remember { mutableStateOf("") }
+            var pendingSwitchFromDevice by remember { mutableStateOf("") }
+            var pendingSwitchToStore by remember { mutableStateOf("") }
+            var switchCountdown by remember { mutableIntStateOf(30) }
+            var showStoreSwitchDialog by remember { mutableStateOf(false) }
+            var showStoreSwitchPinDialog by remember { mutableStateOf(false) }
+            var storeSwitchPin by remember { mutableStateOf("") }
             var archiveSyncBusy by remember { mutableStateOf(false) }
             var showArchiveSyncConfirm by remember { mutableStateOf(false) }
             var archiveSyncProgress by remember { mutableStateOf("") }
@@ -612,12 +620,9 @@ class MainActivity : ComponentActivity() {
                                 scope.launch {
                                     loginBusy = true; loginError = ""
                                     try {
-                                        val session = storeAccessClient.login(loginMobile, loginPassword)
-                                        store = session.storeName
-                                        prefs.edit().putString("store", session.storeName).apply()
-                                        loginPassword = ""
-                                        showLoginDialog = false
-                                        if (screen == AppScreen.Archive) archiveSyncMessage = "Signed in as ${session.storeName}. Tap SYNC to recover records."
+                                        val result = storeAccessClient.authenticate(loginMobile, loginPassword)
+                                        if (result.requiresStoreSwitch) { pendingSwitchChallenge = result.challengeToken; showLoginDialog = false; pendingSwitchFromStore = result.fromStore; pendingSwitchFromDevice = result.fromDeviceId; pendingSwitchToStore = result.toStore; switchCountdown = 30; showStoreSwitchDialog = true }
+                                        else { val session = result.session ?: error("Store login did not complete."); store = session.storeName; prefs.edit().putString("store", session.storeName).apply(); loginPassword = ""; showLoginDialog = false; if (screen == AppScreen.Archive) archiveSyncMessage = "Signed in as ${session.storeName}. Tap SYNC to recover records." }
                                     } catch (error: Exception) {
                                         loginError = error.message ?: "Login failed. Check your details and try again."
                                     } finally { loginBusy = false }
@@ -627,6 +632,9 @@ class MainActivity : ComponentActivity() {
                         dismissButton = null
                     )
                 }
+                LaunchedEffect(showStoreSwitchDialog, pendingSwitchChallenge) { if (showStoreSwitchDialog && pendingSwitchChallenge.isNotBlank()) { switchCountdown = 30; while (switchCountdown > 0) { delay(1000L); switchCountdown -= 1 } } }
+                if (showStoreSwitchDialog) AlertDialog(onDismissRequest = { }, title = { Text("Confirm Store Change", color = MahalaxmiRed, fontWeight = FontWeight.Bold) }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("This device is already registered to another store."); Text("CURRENT STORE: $pendingSwitchFromStore"); Text("DEVICE ID: $pendingSwitchFromDevice"); Text("NEW STORE: $pendingSwitchToStore"); Text(if (switchCountdown > 0) "Please wait $switchCountdown seconds before continuing." else "You can now continue to authorization.") } }, confirmButton = { Button(enabled = switchCountdown == 0, onClick = { showStoreSwitchDialog = false; storeSwitchPin = ""; showStoreSwitchPinDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = MahalaxmiRed)) { Text("OK") } }, dismissButton = { TextButton(onClick = { val challenge = pendingSwitchChallenge; scope.launch { runCatching { storeAccessClient.cancelStoreSwitch(challenge) } }; pendingSwitchChallenge = ""; showStoreSwitchDialog = false; loginPassword = ""; showLoginDialog = true }) { Text("CANCEL") } })
+                if (showStoreSwitchPinDialog) AlertDialog(onDismissRequest = { }, title = { Text("Authorization PIN", color = MahalaxmiRed, fontWeight = FontWeight.Bold) }, text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Text("Enter the authorization PIN to switch this device to $pendingSwitchToStore."); OutlinedTextField(value = storeSwitchPin, onValueChange = { storeSwitchPin = it.take(32) }, label = { Text("Authorization PIN") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth()); if (loginError.isNotBlank()) Text(loginError, color = MahalaxmiRed, fontSize = 12.sp) } }, confirmButton = { Button(enabled = !loginBusy && storeSwitchPin.isNotBlank(), onClick = { scope.launch { loginBusy = true; loginError = ""; try { val session = storeAccessClient.confirmStoreSwitch(pendingSwitchChallenge, loginMobile, pendingSwitchToStore, storeSwitchPin); store = session.storeName; prefs.edit().putString("store", session.storeName).apply(); loginPassword = ""; storeSwitchPin = ""; pendingSwitchChallenge = ""; showStoreSwitchPinDialog = false; showLoginDialog = false; if (screen == AppScreen.Archive) archiveSyncMessage = "Signed in as ${session.storeName}. Tap SYNC to recover records." } catch (error: Exception) { loginError = error.message ?: "Store switch authorization failed." } finally { loginBusy = false } } }, colors = ButtonDefaults.buttonColors(containerColor = MahalaxmiRed)) { Text(if (loginBusy) "VERIFYING…" else "CONFIRM") } }, dismissButton = { TextButton(onClick = { val challenge = pendingSwitchChallenge; scope.launch { runCatching { storeAccessClient.cancelStoreSwitch(challenge) } }; pendingSwitchChallenge = ""; storeSwitchPin = ""; showStoreSwitchPinDialog = false; loginPassword = ""; loginError = ""; showLoginDialog = true }) { Text("CANCEL") } })
                 if (showArchiveCategoryPicker) {
                     AlertDialog(onDismissRequest = { showArchiveCategoryPicker = false }, title = { Text("Filter categories") },
                         text = { Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
@@ -1295,6 +1303,8 @@ class MainActivity : ComponentActivity() {
                                 Column(Modifier.fillMaxSize().padding(16.dp)) {
                                     Text("Settings", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                                     Text("Product master import and local data", color = Color.Gray, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+                                    Text("SIGNED IN STORE: $store", fontSize = 13.sp, color = Color.Gray, modifier = Modifier.padding(bottom = 8.dp))
+                                    OutlinedButton(onClick = { loginError = ""; loginPassword = ""; loginMobile = ""; showLoginDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("CHANGE STORE ACCOUNT") }
                                     Button(onClick = {
                                         if (store.isBlank()) {
                                             message = "Please select your store first."
