@@ -35,7 +35,7 @@ const a=await identity(req);if(!a)return json({error:"Session expired. Please si
 if(action==="report-version"){
  const deviceHash=String(b.device_hash||"");const installId=String(b.installation_id||"");const versionCode=Number(b.app_version_code);const versionName=String(b.app_version_name||"").slice(0,30);
  if(!a.device_hash||deviceHash!==a.device_hash||!/^[a-f0-9]{64}$/i.test(deviceHash)||!/^[0-9a-f-]{36}$/i.test(installId)||!Number.isInteger(versionCode)||versionCode<1||!versionName)return json({error:"Device version details are invalid."},400);
- const {data:result,error}=await admin.rpc("store_device_access",{p_action:"report-version",p_device_hash:deviceHash,p_mobile_number:a.mobile_number,p_store_name:a.store_name,p_installation_id:installId,p_token_hash:"",p_expires_at:null,p_challenge_hash:"",p_app_version_code:versionCode,p_app_version_name:versionName});
+ const {data:result,error}=await admin.rpc("report_installed_version",{p_device_hash:deviceHash,p_store_name:a.store_name,p_installation_id:installId,p_app_version_code:versionCode,p_app_version_name:versionName});
  if(error)throw error;
  return json({success:true,device_id:result?.device_id,version:versionName});
 }
