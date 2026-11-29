@@ -46,8 +46,7 @@ begin
         app_version_name = p_app_version_name,
         last_seen_at = now(),
         updated_at = now()
-    where device_hash = p_device_hash
-      and store_name = p_store_name;
+    where device_hash = p_device_hash;
 
     if not found then
         insert into public.app_installations(
