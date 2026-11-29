@@ -152,7 +152,11 @@ class StoreAccessClient(context: Context) {
             requestMethod = "POST"; connectTimeout = 15000; readTimeout = 45000; doOutput = true
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("apikey", apiKey)
-            setRequestProperty("Authorization", "Bearer ${token ?: apiKey}")
+            // The Edge Function uses an opaque store session token, not a Supabase JWT.
+            // Keep it out of Authorization so the Supabase gateway does not reject it.
+            if (!token.isNullOrBlank()) {
+                setRequestProperty("x-store-session-token", token)
+            }
         }
         try {
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
