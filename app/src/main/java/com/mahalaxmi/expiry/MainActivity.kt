@@ -386,6 +386,12 @@ class MainActivity : ComponentActivity() {
                     .onSuccess { returnRules = it }
                     .onFailure { returnRulesError = it.message ?: "Could not load Supabase return rules." }
             }
+            // Report the installed APK on launch without interrupting the saved store session.
+            LaunchedEffect(storeAccessClient) {
+                if (storeAccessClient.hasSession()) {
+                    runCatching { storeAccessClient.reportInstalledVersion() }
+                }
+            }
             LaunchedEffect(Unit) {
                 delay(1200L)
                 runCatching { AppUpdateManager.checkForUpdate() }
