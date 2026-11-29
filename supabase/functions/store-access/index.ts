@@ -1,12 +1,12 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-store-session-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
 const url=Deno.env.get("SUPABASE_URL")!;const secret=Deno.env.get("SUPABASE_SECRET_KEYS");const key=secret?JSON.parse(secret).default:Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 if(!url||!key)throw new Error("Server credentials missing");const admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
 async function hash(v:string){const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v));return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,"0")).join("");}
 function token(){const b=crypto.getRandomValues(new Uint8Array(32));return btoa(String.fromCharCode(...b)).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");}
 async function privateCall(action:string, fields:Record<string,unknown>={}){const {data,error}=await admin.rpc("store_private_access",{p_action:action,...fields});if(error)throw error;return data;}
-async function identity(req:Request){const t=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"").trim();if(!t)return null;const s=await privateCall("get_session",{p_mobile_number:"",p_token_hash:await hash(t)});if(!s||Date.parse(s.expires_at)<=Date.now())return null;const {data:a}=await admin.from("store_accounts").select("store_name,mobile_number,is_active").eq("mobile_number",s.mobile_number).eq("is_active",true).maybeSingle();return a?{...a,device_hash:s.device_hash}:null;}
+async function identity(req:Request){const t=(req.headers.get("x-store-session-token")||"").trim();if(!t)return null;const s=await privateCall("get_session",{p_mobile_number:"",p_token_hash:await hash(t)});if(!s||Date.parse(s.expires_at)<=Date.now())return null;const {data:a}=await admin.from("store_accounts").select("store_name,mobile_number,is_active").eq("mobile_number",s.mobile_number).eq("is_active",true).maybeSingle();return a?{...a,device_hash:s.device_hash}:null;}
 Deno.serve(async(req)=>{if(req.method==="OPTIONS")return new Response("ok",{headers:cors});if(req.method!=="POST")return json({error:"Method not allowed."},405);
 try{const b=await req.json();const action=String(b.action||"");
 if(action==="login"){
