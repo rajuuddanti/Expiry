@@ -320,8 +320,11 @@ select
     ai.app_version_name as current_version,
     ai.version_updated_at as last_updated
 from public.app_installations ai
-cross join latest_release lr
+left join latest_release lr on true
 where ai.device_hash is not null;
 
 comment on view public.store_device_version_status is
     'One current row per physical Android device, keyed internally by the SHA-256 Android ID hash. Updated compares installed and latest published version codes.';
+
+revoke all on public.store_device_version_status from public, anon, authenticated;
+grant select on public.store_device_version_status to service_role;
