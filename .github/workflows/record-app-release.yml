@@ -1,0 +1,84 @@
+name: Record Published APK Version in Supabase
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  record-release:
+    # Ignore prereleases. Manual runs are allowed for controlled backfills.
+    if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout released tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+
+      - name: Read Android version
+        id: version
+        shell: bash
+        run: |
+          FILE="app/build.gradle.kts"
+          VERSION_CODE="$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*$/\1/p' "$FILE" | head -n 1)"
+          VERSION_NAME="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*$/\1/p' "$FILE" | head -n 1)"
+
+          if [[ -z "$VERSION_CODE" || -z "$VERSION_NAME" ]]; then
+            echo "Could not read versionCode/versionName from $FILE"
+            exit 1
+          fi
+
+          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "Recording Android version $VERSION_NAME (code $VERSION_CODE)"
+
+      - name: Insert release record into Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          RELEASE_NOTES: ${{ github.event.release.body }}
+          PUBLISHED_AT: ${{ github.event.release.published_at }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${SUPABASE_URL:-}" || -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]]; then
+            echo "Missing GitHub Actions secrets: SUPABASE_URL and/or SUPABASE_SERVICE_ROLE_KEY"
+            exit 1
+          fi
+
+          jq -n \
+            --argjson version_code "$VERSION_CODE" \
+            --arg version_name "$VERSION_NAME" \
+            --arg release_notes "${RELEASE_NOTES:-}" \
+            --arg published_at "${PUBLISHED_AT:-}" \
+            '{
+              version_code: $version_code,
+              version_name: $version_name,
+              min_supported_version_code: 1,
+              release_notes: $release_notes,
+              is_mandatory: false
+            } + (if $published_at == "" then {} else {published_at: $published_at} end)' \
+            > release-record.json
+
+          HTTP_STATUS="$(curl --silent --show-error --output response.txt --write-out "%{http_code}" \
+            --request POST "${SUPABASE_URL%/}/rest/v1/app_releases?on_conflict=version_code" \
+            --header "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+            --header "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            --header "Content-Type: application/json" \
+            --header "Prefer: resolution=ignore-duplicates,return=minimal" \
+            --data-binary @release-record.json)"
+
+          if [[ "$HTTP_STATUS" != "201" && "$HTTP_STATUS" != "200" && "$HTTP_STATUS" != "204" ]]; then
+            echo "Supabase insert failed (HTTP $HTTP_STATUS)"
+            cat response.txt
+            exit 1
+          fi
+
+          echo "Supabase release history updated for $VERSION_NAME (code $VERSION_CODE)."
