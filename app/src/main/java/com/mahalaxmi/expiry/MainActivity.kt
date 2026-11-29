@@ -12,6 +12,7 @@ import androidx.core.content.FileProvider
 import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -363,6 +364,7 @@ class MainActivity : ComponentActivity() {
             var lookupResults by remember { mutableStateOf(emptyList<com.mahalaxmi.expiry.data.ProductMasterEntity>()) }
             var todayCategoryProducts by remember { mutableStateOf(emptyList<com.mahalaxmi.expiry.data.ProductMasterEntity>()) }
             var pendingDelete by remember { mutableStateOf<ExpiryEntryEntity?>(null) }
+            var selectedHistoryEntry by remember { mutableStateOf<ExpiryEntryEntity?>(null) }
             var lookupMessage by remember { mutableStateOf("Search by product name, SKU code, or EAN/barcode.") }
             var showReturnRules by remember { mutableStateOf(false) }
             var returnRules by remember { mutableStateOf(emptyList<SupabaseSyncRepository.ReturnRule>()) }
@@ -780,6 +782,69 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 }
+                if (selectedHistoryEntry != null) {
+                    val item = selectedHistoryEntry!!
+                    val loggedAt = runCatching {
+                        java.time.OffsetDateTime.parse(item.createdAt)
+                            .atZoneSameInstant(IndiaZone)
+                            .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+                    }.getOrDefault(item.createdAt)
+                    AlertDialog(
+                        onDismissRequest = { selectedHistoryEntry = null },
+                        title = {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(item.category.ifBlank { "LOOSE ITEMS" }, color = MahalaxmiRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text(item.productName.ifBlank { "NO EXPIRY FOUND" }, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            }
+                        },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Column(Modifier.weight(1f).background(Color(0xFFF5F7FA), RoundedCornerShape(10.dp)).padding(10.dp)) {
+                                        Text("Branch", color = Color.Gray, fontSize = 12.sp)
+                                        Text(item.store, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Column(Modifier.weight(1f).background(Color(0xFFF5F7FA), RoundedCornerShape(10.dp)).padding(10.dp)) {
+                                        Text("Logged Date & Time", color = Color.Gray, fontSize = 12.sp)
+                                        Text(loggedAt, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Column(Modifier.weight(1f).background(Color(0xFFF5F7FA), RoundedCornerShape(10.dp)).padding(10.dp)) {
+                                        Text("Quantity", color = Color.Gray, fontSize = 12.sp)
+                                        Text(item.quantity.toString(), fontWeight = FontWeight.Bold)
+                                    }
+                                    Column(Modifier.weight(1f).background(Color(0xFFF5F7FA), RoundedCornerShape(10.dp)).padding(10.dp)) {
+                                        Text("Expiry Date", color = Color.Gray, fontSize = 12.sp)
+                                        Text(if (item.expiry == "NO EXPIRY") "—" else item.expiryDate, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Column(Modifier.weight(1f).background(Color(0xFFF5F7FA), RoundedCornerShape(10.dp)).padding(10.dp)) {
+                                        Text("SKU Code", color = Color.Gray, fontSize = 12.sp)
+                                        Text(item.skuCode.ifBlank { "—" }, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Column(Modifier.weight(1f).background(Color(0xFFF5F7FA), RoundedCornerShape(10.dp)).padding(10.dp)) {
+                                        Text("EAN / Scanned", color = Color.Gray, fontSize = 12.sp)
+                                        Text(item.scannedCode.ifBlank { "—" }, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                                Text("Category: ${item.category.ifBlank { item.noExpiryCategory.ifBlank { "—" } }}", color = Color.Gray, fontSize = 12.sp)
+                                Text("Upload status: SYNCED", color = Color(0xFF2E7D32), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { selectedHistoryEntry = null }) { Text("CLOSE") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {
+                                pendingDelete = item
+                                selectedHistoryEntry = null
+                            }) { Text("DELETE", color = MahalaxmiRed) }
+                        }
+                    )
+                }
+
                 if (pendingDelete != null) {
                     AlertDialog(
                         onDismissRequest = { pendingDelete = null },
@@ -1168,6 +1233,12 @@ class MainActivity : ComponentActivity() {
                             }
 
                             AppScreen.History -> {
+                                val syncedHistoryEntries = currentSessionEntries.filter {
+                                    it.store.equals(store, ignoreCase = true) && it.syncStatus == "SYNCED"
+                                }
+                                val pendingLocalCount = currentSessionEntries.count {
+                                    it.store.equals(store, ignoreCase = true) && it.syncStatus != "SYNCED"
+                                }
                                 Column(Modifier.fillMaxSize().padding(16.dp)) {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                         Text("Entry History", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -1175,8 +1246,13 @@ class MainActivity : ComponentActivity() {
                                             Text("▤", fontSize = 27.sp, color = MahalaxmiRed)
                                         }
                                     }
-                                    Text("Today's entries: ${currentSessionEntries.size}", color = Color.Gray, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
-                                    Button(onClick = { shareCsv(currentSessionEntries) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MahalaxmiRed)) { Text("EXPORT CSV / SHARE") }
+                                    Text("Synced entries: ${syncedHistoryEntries.size}", color = Color.Gray, modifier = Modifier.padding(top = 4.dp))
+                                    if (pendingLocalCount > 0) {
+                                        Text("$pendingLocalCount local record(s) waiting for Supabase upload", color = Color(0xFFEF6C00), fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp, bottom = 6.dp))
+                                    } else {
+                                        Spacer(Modifier.height(6.dp))
+                                    }
+                                    Button(onClick = { shareCsv(syncedHistoryEntries) }, enabled = syncedHistoryEntries.isNotEmpty(), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MahalaxmiRed)) { Text("EXPORT CSV / SHARE") }
                                     Button(
                                         onClick = {
                                             if (!isUploading) {
@@ -1194,48 +1270,36 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             }
                                         },
-                                        enabled = !isUploading,
+                                        enabled = !isUploading && pendingLocalCount > 0,
                                         modifier = Modifier.fillMaxWidth(),
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF455A64))
                                     ) { Text(if (isUploading) "UPLOADING…" else "RECOVER MISSED DATA") }
                                     Text(uploadMessage, color = if (uploadMessage.startsWith("Upload failed")) MahalaxmiRed else Color.Gray, fontSize = 12.sp)
-                                    if (currentSessionEntries.isEmpty()) {
-                                        Text("No entries for the current day yet.")
+                                    if (syncedHistoryEntries.isEmpty()) {
+                                        Text(
+                                            if (pendingLocalCount > 0) "No Supabase-confirmed entries yet. Local records will appear here after upload succeeds."
+                                            else "No synced entries for the current day yet.",
+                                            color = Color.Gray,
+                                            modifier = Modifier.padding(top = 8.dp)
+                                        )
                                     } else {
                                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            items(currentSessionEntries, key = { it.id }) { item ->
-                                                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                                                    Column(Modifier.padding(12.dp)) {
-                                                        Text(item.productName, fontWeight = FontWeight.Bold)
-                                                        val uploadStatus = when {
-                                                            item.syncStatus == "SYNCED" -> "SYNCED"
-                                                            !item.lastSyncError.isNullOrBlank() -> "FAILED"
-                                                            else -> "PENDING"
+                                            items(syncedHistoryEntries, key = { it.id }) { item ->
+                                                Card(
+                                                    Modifier.fillMaxWidth().clickable { selectedHistoryEntry = item },
+                                                    shape = RoundedCornerShape(12.dp)
+                                                ) {
+                                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                            Text(item.productName, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                                                            Text("Qty ${item.quantity}", fontWeight = FontWeight.Bold)
                                                         }
-                                                        val statusColor = when (uploadStatus) {
-                                                            "SYNCED" -> Color(0xFF2E7D32)
-                                                            "FAILED" -> MahalaxmiRed
-                                                            else -> Color(0xFFEF6C00)
+                                                        Text("SKU ${item.skuCode}", color = Color(0xFF475569), fontSize = 12.sp)
+                                                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                            Text(item.category.ifBlank { "Uncategorised" }, color = Color.Gray, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                                                            Text(if (item.expiry == "NO EXPIRY") "NO EXPIRY" else item.expiryDate, color = Color(0xFF475569), fontSize = 12.sp)
                                                         }
-                                                        Text("UPLOAD: $uploadStatus", color = statusColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                                        item.lastSyncAttemptAt?.let { Text("Last attempt: $it", color = Color.Gray, fontSize = 11.sp) }
-                                                        item.lastSyncError?.takeIf { it.isNotBlank() }?.let { Text("Reason: $it", color = MahalaxmiRed, fontSize = 11.sp) }
-                                                        if (item.expiry == "NO EXPIRY") {
-                                                            Text("Status: NO EXPIRY FOUND", color = Color(0xFF2E7D32), fontWeight = FontWeight.Bold)
-                                                            Text("Checked category: ${item.noExpiryCategory}")
-                                                        } else {
-                                                            Text("SKU code: ${item.skuCode}")
-                                                            Text("Ean/SKU Scanned: ${item.scannedCode}")
-                                                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                                                Text("Qty: ${item.quantity}", color = MahalaxmiRed, fontWeight = FontWeight.Bold)
-                                                                Spacer(Modifier.width(12.dp))
-                                                                Text("Expiry: ${item.expiryDate}")
-                                                            }
-                                                            Text("Category: ${item.category.ifBlank { "Pending verification" }}")
-                                                        }
-                                                        TextButton(onClick = { pendingDelete = item }) {
-                                                            Text("Delete entry", color = MahalaxmiRed)
-                                                        }
+                                                        Text("SYNCED", color = Color(0xFF2E7D32), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                                     }
                                                 }
                                             }
