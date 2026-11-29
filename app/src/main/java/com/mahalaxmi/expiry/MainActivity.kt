@@ -1260,7 +1260,7 @@ class MainActivity : ComponentActivity() {
                                         TextButton(onClick = { screen = AppScreen.History }) { Text("BACK") }
                                     }
                                     Text("${archiveEntries.size} records stored on this device • newest first", color = Color.Gray, fontSize = 12.sp)
-                                    if (!archiveDownloadCompleted) {
+                                    if (!archiveDownloadCompleted && archiveEntries.none { it.location.equals(store, ignoreCase = true) }) {
                                         Button(onClick = {
                                             if (!storeAccessClient.hasSession()) showLoginDialog = true
                                             else if (!archiveSyncBusy) showArchiveSyncConfirm = true
@@ -1300,11 +1300,10 @@ class MainActivity : ComponentActivity() {
                             }
 
                             AppScreen.Settings -> {
-                                Column(Modifier.fillMaxSize().padding(16.dp)) {
+                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
                                     Text("Settings", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                                     Text("Product master import and local data", color = Color.Gray, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
                                     Text("SIGNED IN STORE: $store", fontSize = 13.sp, color = Color.Gray, modifier = Modifier.padding(bottom = 8.dp))
-                                    OutlinedButton(onClick = { loginError = ""; loginPassword = ""; loginMobile = ""; showLoginDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("CHANGE STORE ACCOUNT") }
                                     Button(onClick = {
                                         if (store.isBlank()) {
                                             message = "Please select your store first."
