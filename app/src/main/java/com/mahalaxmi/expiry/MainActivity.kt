@@ -1478,7 +1478,7 @@ class MainActivity : ComponentActivity() {
                                     Text("Product master import and local data", color = Color.Gray, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
                                     val signedInDeviceId = prefs.getString("store_device_id", "").orEmpty()
                                     Text(
-                                        "SIGNED IN STORE: $store ($signedInDeviceId)",
+                                        "Store: $store ($signedInDeviceId)",
                                         fontSize = 13.sp,
                                         color = Color.Gray,
                                         maxLines = 1,
