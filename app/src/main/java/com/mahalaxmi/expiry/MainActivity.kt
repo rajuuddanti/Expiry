@@ -1324,9 +1324,39 @@ class MainActivity : ComponentActivity() {
                             }
 
                             AppScreen.Archive -> {
-                                val filteredArchive = remember(archiveEntries, archiveSearch, archiveDate, archiveCategorySelection) {
+                                // Live archive view is built from the local Room history first.
+                                // Supabase archive rows are only an older-history cache; no network
+                                // request is needed to show entries captured on this device.
+                                val localArchiveRows = remember(entries) {
+                                    entries.map { entry ->
+                                        val localDateTime = runCatching {
+                                            java.time.OffsetDateTime.parse(entry.createdAt).atZoneSameInstant(IndiaZone).toLocalDateTime()
+                                        }.getOrNull()
+                                        ArchiveEntryEntity(
+                                            id = entry.id,
+                                            location = entry.store,
+                                            skuCode = entry.skuCode,
+                                            skuName = entry.productName,
+                                            scannedCode = entry.scannedCode,
+                                            quantity = entry.quantity,
+                                            expiryDate = entry.expiryDate,
+                                            category = entry.category,
+                                            date = localDateTime?.toLocalDate()?.toString() ?: entry.createdAt.take(10),
+                                            time = localDateTime?.toLocalTime()?.format(DateTimeFormatter.ofPattern("HH:mm:ss")) ?: "",
+                                            createdAt = entry.createdAt,
+                                            expiry = entry.expiry,
+                                            noExpiryCategory = entry.noExpiryCategory,
+                                            sessionStart = entry.sessionStart
+                                        )
+                                    }
+                                }
+                                val allArchiveRows = remember(localArchiveRows, archiveEntries) {
+                                    (archiveEntries + localArchiveRows).associateBy { it.id }.values.toList()
+                                }
+                                val storeArchiveCount = allArchiveRows.count { it.location.equals(store, ignoreCase = true) }
+                                val filteredArchive = remember(allArchiveRows, archiveSearch, archiveDate, archiveCategorySelection, store) {
                                     val tokens = archiveSearch.trim().lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
-                                    archiveEntries.filter { row ->
+                                    allArchiveRows.filter { row ->
                                         row.location.equals(store, ignoreCase = true) &&
                                         (archiveDate.isBlank() || row.date == archiveDate) &&
                                         (archiveCategorySelection.isEmpty() || row.category in archiveCategorySelection) &&
@@ -1338,12 +1368,14 @@ class MainActivity : ComponentActivity() {
                                         Text("Data Archive", fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                         TextButton(onClick = { screen = AppScreen.History }) { Text("BACK") }
                                     }
-                                    Text("${archiveEntries.size} records stored on this device • newest first", color = Color.Gray, fontSize = 12.sp)
-                                    Button(onClick = {
-                                        if (!storeAccessClient.hasSession()) showLoginDialog = true
-                                        else if (!archiveSyncBusy) showArchiveSyncConfirm = true
-                                    }, enabled = !archiveSyncBusy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MahalaxmiRed)) {
-                                        Text(if (archiveSyncBusy) "SYNCING ARCHIVE…" else if (archiveDownloadCompleted || archiveEntries.any { it.location.equals(store, ignoreCase = true) }) "REFRESH ARCHIVE" else "DOWNLOAD ARCHIVE")
+                                    Text("$storeArchiveCount records available locally • newest first", color = Color.Gray, fontSize = 12.sp)
+                                    if (!archiveDownloadCompleted && archiveEntries.none { it.location.equals(store, ignoreCase = true) }) {
+                                        Button(onClick = {
+                                            if (!storeAccessClient.hasSession()) showLoginDialog = true
+                                            else if (!archiveSyncBusy) showArchiveSyncConfirm = true
+                                        }, enabled = !archiveSyncBusy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MahalaxmiRed)) {
+                                            Text(if (archiveSyncBusy) "DOWNLOADING OLDER RECORDS…" else "DOWNLOAD OLDER SERVER RECORDS (ONCE)")
+                                        }
                                     }
                                     if (archiveSyncBusy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = MahalaxmiRed)
                                     Text(if (archiveSyncBusy) archiveSyncProgress else archiveSyncMessage, fontSize = 12.sp, color = Color.Gray)
@@ -1359,7 +1391,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     if (archiveDate.isNotBlank() || archiveCategorySelection.isNotEmpty() || archiveSearch.isNotBlank()) TextButton(onClick = { archiveDate = ""; archiveCategorySelection = emptySet(); archiveSearch = "" }) { Text("CLEAR FILTERS") }
                                     if (filteredArchive.isEmpty()) {
-                                        Text("No matching archived records. Tap DOWNLOAD / REFRESH ARCHIVE to load the latest Supabase records.", color = Color.Gray, fontSize = 13.sp)
+                                        Text("No matching records stored locally for these filters.", color = Color.Gray, fontSize = 13.sp)
                                     } else {
                                         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                             items(filteredArchive, key = { it.id }) { item ->
