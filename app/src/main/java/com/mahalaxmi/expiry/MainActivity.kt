@@ -789,60 +789,76 @@ class MainActivity : ComponentActivity() {
                             .atZoneSameInstant(IndiaZone)
                             .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
                     }.getOrDefault(item.createdAt)
-                    AlertDialog(
+                    ModalBottomSheet(
                         onDismissRequest = { selectedHistoryEntry = null },
-                        title = {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(item.category.ifBlank { "LOOSE ITEMS" }, color = MahalaxmiRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                Text(item.productName.ifBlank { "NO EXPIRY FOUND" }, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        containerColor = Color.White,
+                        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+                        dragHandle = null
+                    ) {
+                        Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 22.dp, bottom = 18.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Text(item.category.ifBlank { "LOOSE ITEMS" }.uppercase(), color = MahalaxmiRed, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text("  ·  ", color = Color.Gray)
+                                        Text(if (item.syncStatus == "SYNCED") "Synced" else "Pending Sync", color = if (item.syncStatus == "SYNCED") Color(0xFF2E7D32) else Color(0xFF9A5B00), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                    }
+                                    Text(item.productName.ifBlank { "NO EXPIRY FOUND" }, color = Color(0xFF111827), fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                                }
+                                IconButton(onClick = { selectedHistoryEntry = null }) {
+                                    Text("×", color = Color(0xFF334155), fontSize = 30.sp)
+                                }
                             }
-                        },
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Column(Modifier.weight(1f).background(Color(0xFFF5F7FA), RoundedCornerShape(10.dp)).padding(10.dp)) {
-                                        Text("Branch", color = Color.Gray, fontSize = 12.sp)
-                                        Text(item.store, fontWeight = FontWeight.SemiBold)
-                                    }
-                                    Column(Modifier.weight(1f).background(Color(0xFFF5F7FA), RoundedCornerShape(10.dp)).padding(10.dp)) {
-                                        Text("Logged Date & Time", color = Color.Gray, fontSize = 12.sp)
-                                        Text(loggedAt, fontWeight = FontWeight.SemiBold)
-                                    }
+                            HorizontalDivider(color = Color(0xFFE5E7EB))
+                            @Composable
+                            fun DetailCell(label: String, value: String) {
+                                Column(
+                                    Modifier.weight(1f).background(Color(0xFFF7F8FA), RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 15.dp),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(label, color = Color(0xFF64748B), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                    Text(value.ifBlank { "—" }, color = Color(0xFF111827), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                                 }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Column(Modifier.weight(1f).background(Color(0xFFF5F7FA), RoundedCornerShape(10.dp)).padding(10.dp)) {
-                                        Text("Quantity", color = Color.Gray, fontSize = 12.sp)
-                                        Text(item.quantity.toString(), fontWeight = FontWeight.Bold)
-                                    }
-                                    Column(Modifier.weight(1f).background(Color(0xFFF5F7FA), RoundedCornerShape(10.dp)).padding(10.dp)) {
-                                        Text("Expiry Date", color = Color.Gray, fontSize = 12.sp)
-                                        Text(if (item.expiry == "NO EXPIRY") "—" else item.expiryDate, fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Column(Modifier.weight(1f).background(Color(0xFFF5F7FA), RoundedCornerShape(10.dp)).padding(10.dp)) {
-                                        Text("SKU Code", color = Color.Gray, fontSize = 12.sp)
-                                        Text(item.skuCode.ifBlank { "—" }, fontWeight = FontWeight.SemiBold)
-                                    }
-                                    Column(Modifier.weight(1f).background(Color(0xFFF5F7FA), RoundedCornerShape(10.dp)).padding(10.dp)) {
-                                        Text("EAN / Scanned", color = Color.Gray, fontSize = 12.sp)
-                                        Text(item.scannedCode.ifBlank { "—" }, fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
-                                Text("Category: ${item.category.ifBlank { item.noExpiryCategory.ifBlank { "—" } }}", color = Color.Gray, fontSize = 12.sp)
-                                Text("Upload status: SYNCED", color = Color(0xFF2E7D32), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
-                        },
-                        confirmButton = {
-                            TextButton(onClick = { selectedHistoryEntry = null }) { Text("CLOSE") }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = {
-                                pendingDelete = item
-                                selectedHistoryEntry = null
-                            }) { Text("DELETE", color = MahalaxmiRed) }
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    DetailCell("Branch", item.store)
+                                    DetailCell("Logged Date & Time", loggedAt)
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    DetailCell("Quantity", item.quantity.toString())
+                                    DetailCell("Expiry Date", if (item.expiry.equals("NO EXPIRY", true)) "NO EXPIRY" else item.expiryDate)
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    DetailCell("SKU Code", item.skuCode)
+                                    DetailCell("EAN / Scanned", item.scannedCode)
+                                }
+                            }
+                            HorizontalDivider(color = Color(0xFFE5E7EB))
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { selectedHistoryEntry = null },
+                                    modifier = Modifier.weight(1f).height(54.dp),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) { Text("CLOSE", fontWeight = FontWeight.Bold) }
+                                Button(
+                                    onClick = {
+                                        pendingDelete = item
+                                        selectedHistoryEntry = null
+                                    },
+                                    modifier = Modifier.weight(1f).height(54.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFE4E4), contentColor = MahalaxmiRed)
+                                ) { Text("DELETE", fontWeight = FontWeight.Bold) }
+                            }
                         }
-                    )
+                    }
                 }
 
                 if (pendingDelete != null) {
