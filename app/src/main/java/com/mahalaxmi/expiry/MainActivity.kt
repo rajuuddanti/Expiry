@@ -1374,7 +1374,7 @@ class MainActivity : ComponentActivity() {
                                             quantity = entry.quantity,
                                             expiryDate = entry.expiryDate,
                                             category = entry.category,
-                                            date = localDateTime?.toLocalDate()?.toString() ?: entry.createdAt.take(10),
+                                            date = com.mahalaxmi.expiry.data.archiveBusinessDate(entry.sessionStart, entry.createdAt),
                                             time = localDateTime?.toLocalTime()?.format(DateTimeFormatter.ofPattern("HH:mm:ss")) ?: "",
                                             createdAt = entry.createdAt,
                                             expiry = entry.expiry,
@@ -1384,7 +1384,11 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                                 val allArchiveRows = remember(localArchiveRows, archiveEntries) {
-                                    (archiveEntries + localArchiveRows).associateBy { it.id }.values.toList()
+                                    // Recalculate cached server rows too, so archives downloaded by older
+                                    // app versions immediately follow the 3 PM IST business-day rule.
+                                    (archiveEntries.map { cached ->
+                                        cached.copy(date = com.mahalaxmi.expiry.data.archiveBusinessDate(cached.sessionStart, cached.createdAt))
+                                    } + localArchiveRows).associateBy { it.id }.values.toList()
                                 }
                                 val storeArchiveCount = allArchiveRows.count { it.location.equals(store, ignoreCase = true) }
                                 val filteredArchive = remember(allArchiveRows, archiveSearch, archiveDate, archiveCategorySelection, store) {
