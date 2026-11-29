@@ -95,6 +95,14 @@ class StoreAccessClient(context: Context) {
         val body = JSONObject().put("action", "cancel-store-switch").put("challenge_token", challengeToken); val identity = identityPayload(); identity.keys().forEach { body.put(it, identity.get(it)) }; post(body, null)
     }
 
+    /** Report this installed APK against the existing authenticated device row. */
+    suspend fun reportInstalledVersion(): JSONObject = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("action", "report-version")
+        val identity = identityPayload()
+        identity.keys().forEach { body.put(it, identity.get(it)) }
+        post(body, requireToken())
+    }
+
     suspend fun startArchiveSync(): JSONObject = withContext(Dispatchers.IO) {
         post(JSONObject().put("action", "archive-start"), requireToken())
     }
