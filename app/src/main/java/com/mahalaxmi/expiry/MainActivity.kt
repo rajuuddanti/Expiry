@@ -1292,14 +1292,13 @@ class MainActivity : ComponentActivity() {
                                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                                             Text(item.productName, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
-                                                            Text("Qty ${item.quantity}", fontWeight = FontWeight.Bold)
+                                                            Text("· ${item.skuCode} · Qty ${item.quantity}", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
                                                         }
-                                                        Text("SKU ${item.skuCode}", color = Color(0xFF475569), fontSize = 12.sp)
                                                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                                             Text(item.category.ifBlank { "Uncategorised" }, color = Color.Gray, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                                                            Text(if (item.expiry == "NO EXPIRY") "NO EXPIRY" else item.expiryDate, color = Color(0xFF475569), fontSize = 12.sp)
+                                                            Text("· ${if (item.expiry == "NO EXPIRY") "NO EXPIRY" else item.expiryDate} · ", color = Color(0xFF475569), fontSize = 11.sp)
+                                                            Text("SYNCED", color = Color(0xFF2E7D32), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                                         }
-                                                        Text("SYNCED", color = Color(0xFF2E7D32), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                                     }
                                                 }
                                             }
