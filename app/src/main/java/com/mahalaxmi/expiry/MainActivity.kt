@@ -814,9 +814,9 @@ class MainActivity : ComponentActivity() {
                             }
                             HorizontalDivider(color = Color(0xFFE5E7EB))
                             @Composable
-                            fun DetailCell(label: String, value: String) {
+                            fun DetailCell(label: String, value: String, modifier: Modifier) {
                                 Column(
-                                    Modifier.weight(1f).background(Color(0xFFF7F8FA), RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 15.dp),
+                                    modifier.background(Color(0xFFF7F8FA), RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 15.dp),
                                     verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Text(label, color = Color(0xFF64748B), fontSize = 12.sp, fontWeight = FontWeight.Medium)
@@ -825,16 +825,16 @@ class MainActivity : ComponentActivity() {
                             }
                             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    DetailCell("Branch", item.store)
-                                    DetailCell("Logged Date & Time", loggedAt)
+                                    DetailCell("Branch", item.store, Modifier.weight(1f))
+                                    DetailCell("Logged Date & Time", loggedAt, Modifier.weight(1f))
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    DetailCell("Quantity", item.quantity.toString())
-                                    DetailCell("Expiry Date", if (item.expiry.equals("NO EXPIRY", true)) "NO EXPIRY" else item.expiryDate)
+                                    DetailCell("Quantity", item.quantity.toString(), Modifier.weight(1f))
+                                    DetailCell("Expiry Date", if (item.expiry.equals("NO EXPIRY", true)) "NO EXPIRY" else item.expiryDate, Modifier.weight(1f))
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    DetailCell("SKU Code", item.skuCode)
-                                    DetailCell("EAN / Scanned", item.scannedCode)
+                                    DetailCell("SKU Code", item.skuCode, Modifier.weight(1f))
+                                    DetailCell("EAN / Scanned", item.scannedCode, Modifier.weight(1f))
                                 }
                             }
                             HorizontalDivider(color = Color(0xFFE5E7EB))
