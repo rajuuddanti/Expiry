@@ -27,3 +27,15 @@ At migration time, the three Dharmaram rows in `app_installations` all matched t
 
 ## No Android configuration changes
 The existing Android code already supplies the hashed Android ID and current app version to the Edge Function. No Supabase URL/key, `local.properties`, package ID, or app configuration changes are required.
+
+
+## 2026-11-29 — Installed-version reporting follow-up
+
+- Android source on this branch is configured as versionName `2.5.4`, versionCode `10` in `app/build.gradle.kts`.
+- Added `StoreAccessClient.reportInstalledVersion()` and an app-start call for an already-authenticated saved session. This reports the installed version without requiring logout, reinstall, or a new login.
+- Added the `report-version` action to `supabase/functions/store-access/index.ts`. It validates the bearer session, checks that the supplied device hash matches the session device hash, and calls the dedicated `report_installed_version` RPC.
+- Added migration file `supabase/migrations/202611290004_report_installed_version.sql`. It updates the existing `public.app_installations` row by device hash or inserts a row using the already-registered store/device ID. It does not allocate a new device ID or change login/store-switch behavior.
+- Live Supabase deployment completed: migration recorded as `20261129123615 / report_installed_version`; `store-access` Edge Function is ACTIVE at version 8. The public and private RPCs were verified to exist.
+- Post-deployment database check still showed the existing two Dharmaram installations at versionName `2.5.3` / versionCode `9`, the release row at `2.5.3` / code `9`, and both device status rows at `2.5.3`. Therefore the new phone report has **not yet been confirmed**. Do not manually overwrite these rows or claim the device is on 2.5.4 until the installed APK version and a successful report are verified.
+- Next verification: check Android App info for the installed version, open the app online with its saved session, then inspect `app_installations.last_seen_at`, `app_version_name`, `app_version_code`, and `version_updated_at` for that device. If it remains unchanged, inspect the Edge Function logs and the app's report request path.
+- Preserve Supabase URL/key, `local.properties`, existing Room data, archive data, and login/session state. No logout, uninstall, or data clear is part of this fix.
