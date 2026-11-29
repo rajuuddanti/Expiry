@@ -232,6 +232,7 @@ class MainActivity : ComponentActivity() {
         }
         startActivity(Intent.createChooser(intent, "Share expiry CSV"))
     }
+    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("expiry_manager", MODE_PRIVATE)
