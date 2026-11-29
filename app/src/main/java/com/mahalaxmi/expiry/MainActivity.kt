@@ -387,9 +387,27 @@ class MainActivity : ComponentActivity() {
                     .onFailure { returnRulesError = it.message ?: "Could not load Supabase return rules." }
             }
             // Report the installed APK on launch without interrupting the saved store session.
+            // Retry transient network/server failures; never clear or replace the saved session.
             LaunchedEffect(storeAccessClient) {
                 if (storeAccessClient.hasSession()) {
-                    runCatching { storeAccessClient.reportInstalledVersion() }
+                    var lastError: Throwable? = null
+                    repeat(3) { attempt ->
+                        val result = runCatching { storeAccessClient.reportInstalledVersion() }
+                        if (result.isSuccess) {
+                            android.util.Log.i(
+                                "ExpiryVersionReport",
+                                "Installed version reported: ${result.getOrNull()?.optString("version")}"
+                            )
+                            return@LaunchedEffect
+                        }
+                        lastError = result.exceptionOrNull()
+                        android.util.Log.w(
+                            "ExpiryVersionReport",
+                            "Version report attempt ${attempt + 1}/3 failed",
+                            lastError
+                        )
+                        if (attempt < 2) delay(5_000L * (attempt + 1))
+                    }
                 }
             }
             LaunchedEffect(Unit) {
