@@ -37,8 +37,8 @@ android {
         applicationId = "com.mahalaxmi.expiry"
         minSdk = 23
         targetSdk = 35
-        versionCode = 9
-        versionName = "2.5.3"
+        versionCode = 10
+        versionName = "2.5.4"
         buildConfigField("String", "SUPABASE_URL", supabaseUrl.asBuildConfigString())
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", supabasePublishableKey.asBuildConfigString())
     }
