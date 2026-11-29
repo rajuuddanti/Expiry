@@ -1,23 +1,23 @@
 name: Record Published APK Version in Supabase
 
 on:
-  release:
-    types: [published]
-  workflow_dispatch:
+  # Works from this feature branch without adding the workflow to main.
+  # When a GitHub Release is created, its tag push triggers this workflow.
+  push:
+    tags:
+      - '*'
 
 permissions:
   contents: read
 
 jobs:
   record-release:
-    # Ignore prereleases. Manual runs are allowed for controlled backfills.
-    if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
     runs-on: ubuntu-latest
     steps:
       - name: Checkout released tag
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name || github.ref }}
+          ref: ${{ github.ref }}
 
       - name: Read Android version
         id: version
@@ -42,8 +42,8 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
-          RELEASE_NOTES: ${{ github.event.release.body }}
-          PUBLISHED_AT: ${{ github.event.release.published_at }}
+          RELEASE_NOTES: ''
+          PUBLISHED_AT: ''
         shell: bash
         run: |
           set -euo pipefail
