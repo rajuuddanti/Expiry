@@ -33,9 +33,15 @@ if(action==="confirm-store-switch"){
 if(action==="cancel-store-switch"){const challenge=String(b.challenge_token||"");const deviceHash=String(b.device_hash||"");if(challenge&&/^[a-f0-9]{64}$/i.test(deviceHash)){const {error}=await admin.rpc("store_device_access",{p_action:"cancel",p_device_hash:deviceHash,p_mobile_number:"",p_store_name:"",p_installation_id:"00000000-0000-0000-0000-000000000000",p_token_hash:"",p_expires_at:null,p_challenge_hash:await hash(challenge)});if(error)throw error;}return json({success:true});}
 const a=await identity(req);if(!a)return json({error:"Session expired. Please sign in again."},401);
 if(action==="report-version"){
- const deviceHash=String(b.device_hash||"");const installId=String(b.installation_id||"");const versionCode=Number(b.app_version_code);const versionName=String(b.app_version_name||"").slice(0,30);
- if(!a.device_hash||deviceHash!==a.device_hash||!/^[a-f0-9]{64}$/i.test(deviceHash)||!/^[0-9a-f-]{36}$/i.test(installId)||!Number.isInteger(versionCode)||versionCode<1||!versionName)return json({error:"Device version details are invalid."},400);
- const {data:result,error}=await admin.rpc("report_installed_version",{p_device_hash:deviceHash,p_store_name:a.store_name,p_installation_id:installId,p_app_version_code:versionCode,p_app_version_name:versionName});
+ // The authenticated session is the authority for device identity. Do not trust/reject
+ // a newly computed Android ID here: Android can re-scope ANDROID_ID after a signing
+ // certificate or app restore change while the existing store session remains valid.
+ const installId=String(b.installation_id||"");const versionCode=Number(b.app_version_code);const versionName=String(b.app_version_name||"").slice(0,30);
+ if(!a.device_hash||!/^[a-f0-9]{64}$/i.test(a.device_hash)||!/^[0-9a-f-]{36}$/i.test(installId)||!Number.isInteger(versionCode)||versionCode<1||!versionName){
+   console.warn("report-version rejected", {hasSessionDeviceHash:!!a.device_hash, validInstallationId:/^[0-9a-f-]{36}$/i.test(installId), versionCode, hasVersionName:!!versionName});
+   return json({error:"Device version details are invalid."},400);
+ }
+ const {data:result,error}=await admin.rpc("report_installed_version",{p_device_hash:a.device_hash,p_store_name:a.store_name,p_installation_id:installId,p_app_version_code:versionCode,p_app_version_name:versionName});
  if(error)throw error;
  return json({success:true,device_id:result?.device_id,version:versionName});
 }
