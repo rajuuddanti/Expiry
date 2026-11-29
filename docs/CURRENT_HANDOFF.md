@@ -421,3 +421,11 @@ Status: agreed architecture only. Dual-source updater code, 2.5.2 APK build, rel
 - Post-deployment database check still showed the existing two Dharmaram installations at versionName `2.5.3` / versionCode `9`, the release row at `2.5.3` / code `9`, and both device status rows at `2.5.3`. Therefore the new phone report has **not yet been confirmed**. Do not manually overwrite these rows or claim the device is on 2.5.4 until the installed APK version and a successful report are verified.
 - Next verification: check Android App info for the installed version, open the app online with its saved session, then inspect `app_installations.last_seen_at`, `app_version_name`, `app_version_code`, and `version_updated_at` for that device. If it remains unchanged, inspect the Edge Function logs and the app's report request path.
 - Preserve Supabase URL/key, `local.properties`, existing Room data, archive data, and login/session state. No logout, uninstall, or data clear is part of this fix.
+
+
+## Follow-up fix — 2026-11-29
+
+- Improved the app-start version report in `MainActivity.kt`: it now makes up to three attempts with short increasing delays and writes success/failure details to Logcat under tag `ExpiryVersionReport`. Failures remain non-blocking and do not clear, replace, or revoke the saved session.
+- Published release metadata row `version_code=10`, `version_name=2.5.4`, `min_supported_version_code=9`, `is_mandatory=false` in `public.app_releases`. The existing 2.5.3 release row was retained.
+- The two existing installation rows and their derived device status still report 2.5.3/code 9 as of this check. The installed phone report is not yet proven; it must be verified after installing/running the 2.5.4 APK with network access.
+- Latest Android change commit: `50556a458c025c95de42f8a08eadbe6323e0b92a`.
