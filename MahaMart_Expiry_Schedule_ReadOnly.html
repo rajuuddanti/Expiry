@@ -55,7 +55,7 @@ footer{text-align:center;color:#858b93;font-size:11px;padding:0 10px 24px}
 </main>
 <footer>Schedule source: MahaMart Expiry Manager inspection calendar</footer>
 <script>
-const SCHEDULE_URL = "https://raw.githubusercontent.com/rajuuddanti/Expiry/feature/main-screen-redesign/app/src/main/assets/inspection_schedule.json";
+const SCHEDULE_URL = "https://raw.githubusercontent.com/rajuuddanti/Expiry/schedule-data/app/src/main/assets/inspection_schedule.json";
 let schedule = [];
 function businessDateIndia(){
   const parts = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
